@@ -1,130 +1,101 @@
-# Publishing and Subscribing to Custom Events using Azure Event Grid
+# Publishing Custom Events with Azure Event Grid
 
-Comprehensive laboratory infrastructure deployment detailing the creation of a custom Event Grid topic, deploying a web application viewer endpoint via ARM template, subscribing the endpoint to the topic, and publishing custom JSON event payloads using Azure CLI.
+## Objective
 
----
+Create a custom Azure Event Grid topic with Azure CLI, subscribe a web application viewer endpoint to it, and publish a custom event to validate end-to-end event delivery in East US.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Event Grid custom topic `az204-egtopic-153473750`, Basic SKU, Event Grid schema
+- App Service plan `viewerhost`, Free F1 tier
+- Web app `az204-egsite-153473750` running the Azure Event Grid Viewer
+- Event subscription `az204ViewerSub` with a webhook endpoint
+- Topic endpoint `https://az204-egtopic-153473750.eastus-1.eventgrid.azure.net/api/events`
 
-| Resource Type | Resource Name | Specification / Tier | Region / Location |
-| :--- | :--- | :--- | :--- |
-| **Event Grid Topic** | `az204-egtopic-153473750` | Basic SKU, EventGridSchema Input | East US |
-| **App Service Plan** | `viewerhost` | Free Tier (F1 SKU) | East US |
-| **App Service (Web App)** | `az204-egsite-153473750` | Azure Event Grid Viewer Endpoint | East US |
-| **Event Subscription** | `az204ViewerSub` | WebHook Endpoint (`.../api/updates`) | East US |
+## Implementation
 
----
+### 1. Initialize the environment variables
 
-### Provisioned Environment Validation
+Set the location, topic name, site name, and site URL variables in Azure Cloud Shell, using a random suffix for unique resource names.
 
-![Resource Group Inventory](images/resources.png)
+![Initialize variables](images/01-initialize-variables.png)
 
-*Resource group overview confirming successful deployment of the custom Event Grid Topic, App Service Plan, and App Service web application viewer.*
+### 2. Verify the Event Grid provider
 
----
+Confirmed the `Microsoft.EventGrid` resource provider registration state was Registered.
 
-![Azure Event Grid Viewer Landing Page](images/verify-event-grid-url.png)
+![Event Grid provider registered](images/02-event-grid-provider-registered.png)
 
-*Web application viewer interface accessible at the deployed App Service URL prior to receiving event subscriptions.*
+### 3. Create the custom topic
 
----
+Created the custom topic with `az eventgrid topic create`. The output confirmed the Basic SKU, Event Grid input schema, and succeeded provisioning state.
 
-## 2. Step-by-Step Implementation
+![Create custom topic](images/03-create-custom-topic.png)
 
-### Step 1: Initialize Environment Variables and Register Provider
+### 4. Deploy the event viewer web app
 
-Declared environment variables for location, topic name, site name, and URL, and verified that the `Microsoft.EventGrid` resource provider is registered.
+Deployed the Azure Event Grid Viewer web app and the `viewerhost` App Service plan with an ARM template deployment.
 
-![Initialize Environment Variables](images/init-resources-provider.png)
+![Deploy event viewer](images/04-deploy-event-viewer.png)
 
-*Setting CLI environment variables for unique topic and web app site resources.*
+### 5. Retrieve the web app URL
 
----
+Displayed the provisioned web app URL from the environment variables.
 
-![Verify Provider Registration](images/enable-event-grid-resources-provider.png)
+![Retrieve web app URL](images/05-retrieve-web-app-url.png)
 
-*Confirming Microsoft.EventGrid resource provider registration status.*
+### 6. Open the event viewer
 
----
+Opened the Azure Event Grid Viewer in a browser and confirmed the endpoint was reachable before subscribing it to the topic.
 
-### Step 2: Create Custom Event Grid Topic
+![Event Grid viewer](images/06-event-grid-viewer.png)
 
-Created an Event Grid custom topic using Azure CLI to serve as the endpoint for publishing application events.
+### 7. Create the event subscription
 
-![Create Custom Topic](images/create-custom-topic.png)
+Subscribed the viewer webhook endpoint to the custom topic as `az204ViewerSub` with `az eventgrid event-subscription create`.
 
-*Azure CLI output displaying successful provisioning of the custom Event Grid topic az204-egtopic-153473750.*
+![Create event subscription](images/07-create-event-subscription.png)
 
----
+### 8. Confirm the subscription validation event
 
-### Step 3: Deploy Event Grid Viewer Web Application
+The viewer received the `Microsoft.EventGrid.SubscriptionValidationEvent` handshake, confirming the subscription endpoint was validated.
 
-Deployed the Azure Event Grid Viewer web app endpoint using an ARM template deployment to visualize event delivery in real time.
+![Subscription validation event](images/08-subscription-validation-event.png)
 
-![Deploy Event Viewer App](images/create-end-point.png)
+### 9. Retrieve the topic endpoint and key
 
-*Executing az deployment group create to deploy the Azure Event Grid Viewer site viewerhost.*
+Queried the topic endpoint and access key needed to publish events over HTTP POST.
 
----
+![Retrieve topic endpoint and key](images/09-retrieve-topic-endpoint-key.png)
 
-![Retrieve Web App URL](images/app-url.png)
+### 10. Define the event payload
 
-*Displaying the provisioned web application site URL.*
+Built a JSON event array with event type `recordInserted`, subject `myapp/vehicles/motorcycles`, and Contoso Northwind data.
 
----
+![Define event payload](images/10-define-event-payload.png)
 
-### Step 4: Create Event Grid Subscription
+### 11. Publish the custom event
 
-Subscribed the web application webhook endpoint (`az204ViewerSub`) to the custom Event Grid topic using Azure CLI.
+Sent the event to the topic endpoint with `curl`, passing the SAS key in the `aeg-sas-key` header.
 
-![Subscribe Custom Topic](images/subscribe-custom-topic.png)
+![Publish custom event](images/11-publish-custom-event.png)
 
-*Creating the event subscription targeting the web application endpoint.*
+### 12. Review the deployed resources
 
----
+Reviewed the resource group to confirm the App Service, Event Grid topic, and App Service plan were created in East US.
 
-![Subscription Validation Event](images/verify-grid-event.png)
+![Resource group resources](images/12-resource-group-resources.png)
 
-*Azure Event Grid Viewer displaying the received SubscriptionValidationEvent handshake log.*
+## Validation
 
----
+Refreshed the Azure Event Grid Viewer and confirmed the published `recordInserted` event for subject `myapp/vehicles/motorcycles` was received and displayed with its full payload.
 
-### Step 5: Retrieve Topic Endpoint and Access Keys
+![Verify published event](images/13-verify-published-event.png)
 
-Queried the Event Grid topic endpoint URL and SAS authentication key required for publishing events via HTTP POST.
+## Key Learnings
 
-![Trigger Event Configuration](images/trigger-event.png)
-
-*Retrieving topic endpoint URL and primary SAS key using Azure CLI.*
-
----
-
-### Step 6: Construct Custom Event JSON Payload
-
-Formatted a custom JSON event array containing event metadata, event type, subject, and payload details.
-
-![Define Event JSON Payload](images/event-data.png)
-
-*Constructing the JSON payload for a recordInserted custom event type.*
-
----
-
-### Step 7: Publish Custom Event Payload via HTTP POST
-
-Executed a `curl` request passing the SAS authentication key header and JSON payload to the Event Grid topic endpoint.
-
-![Send Event Data](images/send-event-data.png)
-
-*Publishing the event payload to the Event Grid topic using cURL.*
-
----
-
-### Step 8: Verify Real-Time Event Processing
-
-Accessed the web viewer interface to confirm successful real-time ingestion and display of the published event.
-
-![Verify Published Custom Event](images/verify-send-data-trigger.png)
-
-*Azure Event Grid Viewer confirming receipt and rendering of the published recordInserted custom event payload.*
+- Registering the Microsoft.EventGrid resource provider
+- Creating a custom Event Grid topic with Azure CLI
+- Deploying a webhook viewer endpoint with an ARM template
+- Event subscriptions and the subscription validation handshake
+- Publishing custom events with an SAS key over HTTP POST
